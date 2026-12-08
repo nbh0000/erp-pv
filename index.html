@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>미리보기</title>
+<style>html{font:16px/1.6 system-ui,sans-serif;color:#14171a;background:#fff}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px}p{margin:0;max-width:28em;word-break:keep-all}</style>
+</head><body><p id="m">화면을 여는 중입니다</p>
+<script>
+addEventListener('hashchange',function(){location.reload();});
+(async function(){
+  var m=document.getElementById('m');
+  function fail(t){m.textContent=t;}
+  var k=location.hash.slice(1);
+  try{ if(k){localStorage.setItem('pv-key',k);history.replaceState(null,'',location.pathname+location.search);} else {k=localStorage.getItem('pv-key')||'';} }catch(e){}
+  if(!k){return fail('열쇠가 든 링크로 열어야 보이는 화면입니다. 받은 링크 전체를 그대로 붙여 넣어야 합니다.');}
+  var p=new URLSearchParams(location.search).get('p')||'/';
+  try{
+    var enc=new TextEncoder();
+    var h=await crypto.subtle.digest('SHA-256',enc.encode(k+'|'+p));
+    var name=Array.from(new Uint8Array(h)).map(function(b){return b.toString(16).padStart(2,'0');}).join('').slice(0,32);
+    var r=await fetch('d/'+name+'.bin');
+    if(!r.ok){return fail('미리보기에 담지 않은 화면입니다. 뒤로 가기로 돌아갑니다.');}
+    var buf=new Uint8Array(await r.arrayBuffer());
+    var raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),function(c){return c.charCodeAt(0);});
+    var key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+    var plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+    var doc=new TextDecoder().decode(plain);
+    document.open();document.write(doc);document.close();
+  }catch(e){ try{localStorage.removeItem('pv-key');}catch(_){} fail('링크의 열쇠가 맞지 않습니다. 받은 링크 전체로 다시 열어야 합니다.'); }
+})();
+</script></body></html>
